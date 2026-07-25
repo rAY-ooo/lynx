@@ -6,20 +6,77 @@
 #define DEVTOOL_TESTING_MOCK_DEVTOOL_PLATFORM_FACADE_MOCK_H_
 
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "devtool/base_devtool/native/public/devtool_status.h"
 #include "devtool/lynx_devtool/agent/devtool_platform_facade.h"
+#include "devtool/lynx_devtool/agent/input/input_event_target.h"
 #include "devtool/lynx_devtool/base/mouse_event.h"
 
 namespace lynx {
 namespace testing {
 
+class InputEventTargetMock : public devtool::input::InputEventTarget {
+ public:
+  devtool::input::PointerCapabilities GetPointerCapabilities() const override {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return capabilities_;
+  }
+
+  bool InjectPointerEvent(const devtool::input::PointerEvent& event) override {
+    std::lock_guard<std::mutex> lock(mutex_);
+    events_.push_back(event);
+    return injection_result_;
+  }
+
+  void WaitForInputProcessed(std::function<void(bool)> callback) override {
+    bool result = true;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      result = processing_result_;
+    }
+    callback(result);
+  }
+
+  void SetCapabilities(
+      const devtool::input::PointerCapabilities& capabilities) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    capabilities_ = capabilities;
+  }
+
+  void SetInjectionResult(bool result) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    injection_result_ = result;
+  }
+
+  void SetProcessingResult(bool result) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    processing_result_ = result;
+  }
+
+  std::vector<devtool::input::PointerEvent> Events() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return events_;
+  }
+
+ private:
+  mutable std::mutex mutex_;
+  devtool::input::PointerCapabilities capabilities_{
+      devtool::input::PointerSourceType::kTouch, true, false};
+  bool injection_result_ = true;
+  bool processing_result_ = true;
+  std::vector<devtool::input::PointerEvent> events_;
+};
+
 class DevToolPlatformFacadeMock : public lynx::devtool::DevToolPlatformFacade {
  public:
-  DevToolPlatformFacadeMock() = default;
+  DevToolPlatformFacadeMock()
+      : input_event_target_(std::make_shared<InputEventTargetMock>()) {
+    SetInputEventTarget(input_event_target_);
+  }
   ~DevToolPlatformFacadeMock() override = default;
 
   int FindNodeIdForLocation(float x, float y,
@@ -79,6 +136,7 @@ class DevToolPlatformFacadeMock : public lynx::devtool::DevToolPlatformFacade {
   std::vector<std::vector<float>> transform_value_inputs_;
   std::vector<float> transform_value_response_;
   bool supports_overlay_box_model_ = false;
+  std::shared_ptr<InputEventTargetMock> input_event_target_;
 
  protected:
   bool SupportsOverlayBoxModel() const override {

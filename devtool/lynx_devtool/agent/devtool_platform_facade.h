@@ -12,6 +12,7 @@
 
 #include "base/include/value/base_value.h"
 #include "core/renderer/dom/element.h"
+#include "devtool/lynx_devtool/agent/input/input_event_target.h"
 #include "devtool/lynx_devtool/base/mouse_event.h"
 #include "devtool/lynx_devtool/base/screen_metadata.h"
 
@@ -75,6 +76,14 @@ class DevToolPlatformFacade
 
   void InitWithDevToolMediator(
       std::shared_ptr<LynxDevToolMediator> devtool_mediator);
+
+  std::shared_ptr<input::InputEventTarget> GetInputEventTarget() const {
+    return input_event_target_;
+  }
+  void SetInputEventTarget(
+      const std::shared_ptr<input::InputEventTarget>& input_event_target) {
+    input_event_target_ = input_event_target;
+  }
 
   const std::weak_ptr<InspectorJavaScriptDebuggerImpl>& GetJSDebugger() {
     return js_debugger_wp_;
@@ -159,6 +168,7 @@ class DevToolPlatformFacade
   std::weak_ptr<InspectorJavaScriptDebuggerImpl> js_debugger_wp_;
   std::weak_ptr<LynxDevToolMediator> devtool_mediator_wp_;
   std::weak_ptr<InspectorLepusDebuggerImpl> lepus_debugger_wp_;
+  std::shared_ptr<input::InputEventTarget> input_event_target_;
 };
 
 }  // namespace devtool
