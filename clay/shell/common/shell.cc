@@ -1247,7 +1247,7 @@ void Shell::ScreenshotAsync(ScreenshotData::ScreenshotType screenshot_type,
     };
 
     if (rasterizer) {
-      rasterizer->AddNextFrameCallback(on_next_frame);
+      rasterizer->AddNextFrameSnapshotCallback(on_next_frame);
     } else {
       on_next_frame();
       return;

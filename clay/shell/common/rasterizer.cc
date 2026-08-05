@@ -163,6 +163,9 @@ RasterStatus Rasterizer::DrawLastLayerTree() {
     raster_frame_service_->RequestRasterFrame();
   }
   raster_status = DrawToSurface(nullptr, *last_layer_tree_);
+  if (raster_status == RasterStatus::kSuccess) {
+    FireNextFrameSnapshotCallbackIfPresent();
+  }
   return raster_status;
 }
 
@@ -252,6 +255,7 @@ RasterStatus Rasterizer::DoDraw(
       last_layer_tree_->ResetServiceManagerForAnimation();
     }
     last_layer_tree_ = std::move(layer_tree);
+    FireNextFrameSnapshotCallbackIfPresent();
   } else if (raster_status == RasterStatus::kDiscarded ||
              raster_status == RasterStatus::kFailed) {
     return raster_status;
@@ -568,6 +572,10 @@ void Rasterizer::AddNextFrameCallback(const fml::closure& callback) {
   next_frame_callbacks_.push_back(callback);
 }
 
+void Rasterizer::AddNextFrameSnapshotCallback(const fml::closure& callback) {
+  next_frame_snapshot_callbacks_.push_back(callback);
+}
+
 void Rasterizer::FireNextFrameCallbackIfPresent() {
   if (next_frame_callbacks_.empty()) {
     return;
@@ -578,6 +586,19 @@ void Rasterizer::FireNextFrameCallbackIfPresent() {
   for (auto& cb : callbacks) {
     if (cb) {
       cb();
+    }
+  }
+}
+
+void Rasterizer::FireNextFrameSnapshotCallbackIfPresent() {
+  if (next_frame_snapshot_callbacks_.empty()) {
+    return;
+  }
+  std::vector<fml::closure> callbacks;
+  callbacks.swap(next_frame_snapshot_callbacks_);
+  for (auto& callback : callbacks) {
+    if (callback) {
+      callback();
     }
   }
 }
