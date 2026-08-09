@@ -5,6 +5,10 @@
 import("//build/apple/templates/darwin_general_bundle.gni")
 import("../../../core/Lynx.gni")
 
+declare_args() {
+  lynx_macos_additional_exported_symbols_file = ""
+}
+
 shared_library("lynx_shared_library") {
   output_name = "Lynx"
 
@@ -18,6 +22,11 @@ shared_library("lynx_shared_library") {
     "-Wl,-exported_symbols_list," +
         rebase_path("exported_symbols.sym", root_build_dir),
   ]
+  if (lynx_macos_additional_exported_symbols_file != "") {
+    ldflags += [ "-Wl,-exported_symbols_list," +
+                 rebase_path(lynx_macos_additional_exported_symbols_file,
+                             root_build_dir) ]
+  }
 
   frameworks = [
     "CoreData.framework",
@@ -30,6 +39,7 @@ shared_library("lynx_shared_library") {
 group("lynx_common_deps") {
   deps = [
     "../../../base/src:base_static",
+    "../../../base/trace/darwin:LynxTrace",
     "../../../clay/lynx_adaptor:lynx_adaptor",
     "../../../clay/shell/platform/darwin/macos:flutter_framework_source",
     "../../../clay/shell/platform/embedder:embedder",
