@@ -1055,7 +1055,16 @@ bool PageView::HitTest(const PointerEvent& event, HitTestResult& result) {
   auto overlay_result = overlay_manager_->HitTest(
       event, result, is_pass_through_from_overlay, converted_event);
   if (overlay_result) {
-    return true;
+    // GestureManager removes an event-through overlay segment after hit
+    // testing. Continue hit testing the page in that case so a Clay view
+    // behind the overlay can still receive the event. Normal overlay children
+    // must remain exclusive to avoid dispatching to both the overlay and the
+    // page, which is especially important for text selection handles.
+    auto overlay_target = result.empty() ? nullptr : result.front().get();
+    if (!is_pass_through_from_overlay || !overlay_target ||
+        !overlay_target->ShouldPassEventToNative()) {
+      return true;
+    }
   }
   bool base_view_result = false;
   if (is_pass_through_from_overlay) {

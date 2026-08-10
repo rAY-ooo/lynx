@@ -169,6 +169,7 @@ bool OverlayManager::HitTest(const PointerEvent& event, HitTestResult& result,
                              bool& is_pass_through,
                              PointerEvent& converted_position) {
   bool found_visible_overlay = false;
+  bool pass_through_from_system_overlay = false;
   Point pass_through_offset;
   for (auto it = overlays_.rbegin(); it != overlays_.rend(); ++it) {
     auto overlay = *it;
@@ -180,6 +181,7 @@ bool OverlayManager::HitTest(const PointerEvent& event, HitTestResult& result,
       touch_offset = overlay->GetTouchOffset();
       if (!found_visible_overlay) {
         found_visible_overlay = true;
+        pass_through_from_system_overlay = overlay->IsSystemOverlay();
         pass_through_offset = touch_offset;
       }
     }
@@ -194,8 +196,10 @@ bool OverlayManager::HitTest(const PointerEvent& event, HitTestResult& result,
   }
   if (found_visible_overlay && is_pass_through) {
     converted_position = event;
-    converted_position.position.Move(pass_through_offset.x(),
-                                     pass_through_offset.y());
+    if (!pass_through_from_system_overlay) {
+      converted_position.position.Move(pass_through_offset.x(),
+                                       pass_through_offset.y());
+    }
   }
   return false;
 }
@@ -239,7 +243,8 @@ BaseView* OverlayManager::GetTopViewToAcceptEvent(
     int platform_try_hit_id) {
   FML_DCHECK(relative_position);
   bool found_visible_overlay = false;
-  Point offset;
+  bool pass_through_from_system_overlay = false;
+  Point pass_through_offset;
   for (auto it = overlays_.rbegin(); it != overlays_.rend(); ++it) {
     auto overlay = *it;
     if (!overlay->Visible()) {
@@ -250,8 +255,8 @@ BaseView* OverlayManager::GetTopViewToAcceptEvent(
       touch_offset = overlay->GetTouchOffset();
       if (!found_visible_overlay) {
         found_visible_overlay = true;
-        // only record top one
-        offset = touch_offset;
+        pass_through_from_system_overlay = overlay->IsSystemOverlay();
+        pass_through_offset = touch_offset;
       }
     }
     auto overlay_position =
@@ -269,9 +274,11 @@ BaseView* OverlayManager::GetTopViewToAcceptEvent(
     }
   }
   if (found_visible_overlay) {
-    // when pass to flutter view to comsume , should convert cordinate
-    is_pass_through = found_visible_overlay;
-    converted_position.Move(offset.x(), offset.y());
+    is_pass_through = true;
+    converted_position = position;
+    if (!pass_through_from_system_overlay) {
+      converted_position.Move(pass_through_offset.x(), pass_through_offset.y());
+    }
   }
   return nullptr;
 }
