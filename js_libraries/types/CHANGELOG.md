@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 4.2.2
+- Clarify that `android-navigation-bar-style="transparent"` requires `android-adapt-edge-to-edge={true}`.
+
 ## 4.2.1
 - Add `android-navigation-bar-style` to `<overlay>` typings.
 
