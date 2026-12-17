@@ -1253,8 +1253,15 @@ bool CSSTransitionManager::UpdateTransitionAnimator(
       return false;
     }
   }
-  StartCoreTransition(std::move(build_result.new_animator_animation),
-                      play_handles_initial_frame);
+  auto& core_animation = build_result.new_animator_animation;
+  // New styling commits the target as the base style immediately. Hold the
+  // start value until the delay ends and the timing function takes effect.
+  if (data.delay > 0 && !play_handles_initial_frame &&
+      manager->IsFragmentLayerRenderModeOn()) {
+    core_animation->keyframe_effect()->SetTransitionStartBeforeDelay(
+        css_id, keyframe_value(0.f));
+  }
+  StartCoreTransition(std::move(core_animation), play_handles_initial_frame);
   return true;
 }
 
