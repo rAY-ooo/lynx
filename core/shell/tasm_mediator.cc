@@ -684,6 +684,17 @@ void TasmMediator::InsertLayoutNode(int32_t parent_id, int32_t child_id,
 void TasmMediator::SendAnimationEvent(const std::string& type, int tag,
                                       const lepus::Value& dict) {
   engine_actor_->ActLite([arguments = dict, tag, type](auto& engine) {
+    auto* tasm = engine->GetTasm();
+    auto* manager = tasm->page_proxy()->element_manager().get();
+    if (manager && manager->IsFragmentLayerRenderModeOn() &&
+        !manager->EnableSimpleStyle() && tasm->EnableEventHandleRefactor()) {
+      auto* target = manager->node_manager()->Get(tag);
+      if (!target || (!target->HasEventListener(type) &&
+                      !target->EnableTriggerGlobalEvent() &&
+                      manager->GetGlobalBindElementIds(type).empty())) {
+        return;
+      }
+    }
     engine->SendCustomEvent(type, tag, arguments, "params");
   });
 }

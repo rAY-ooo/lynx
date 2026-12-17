@@ -307,11 +307,15 @@ fml::TimeDelta Animation::ElapsedTimeAtCancel(
 
 void Animation::CreateEventAndSend(const base::String& event,
                                    double elapsed_seconds) {
+  // FLR can dispatch this event to listeners on other elements. The engine
+  // checks the page's listeners when it receives the event.
   if (element_->event_map().find(event) == element_->event_map().end() &&
       element_->lepus_event_map().find(event) ==
           element_->lepus_event_map().end() &&
       element_->global_bind_event_map().find(event) ==
-          element_->global_bind_event_map().end()) {
+          element_->global_bind_event_map().end() &&
+      (!element_->EnableFragmentLayerRender() ||
+       element_->element_manager()->EnableSimpleStyle())) {
     return;
   }
   auto dict = lepus::Dictionary::Create();
@@ -802,7 +806,7 @@ void Animation::SendCancelEvent(fml::TimeDelta elapsed_time) {
 }
 
 void Animation::SendIterationEvent(fml::TimeDelta elapsed_time) {
-  if (HasIterationEvent()) {
+  if (element_ && !is_transition_) {
     CreateEventAndSend(BASE_STATIC_STRING(kKeyframeIterationEventName),
                        elapsed_time.ToSecondsF());
   }

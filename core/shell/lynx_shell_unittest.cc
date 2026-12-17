@@ -15,6 +15,7 @@
 #include "base/include/debug/lynx_error.h"
 #include "base/include/fml/message_loop.h"
 #include "base/include/value/base_value.h"
+#include "core/animation/animation.h"
 #include "core/base/threading/vsync_monitor.h"
 #include "core/inspector/observer/native_module_record_observer.h"
 #include "core/public/pub_value.h"
@@ -525,6 +526,50 @@ TEST_F(LynxShellTest, ElementVsyncUsesUnifiedPauseState) {
   shell_->Pause();
   shell_->OnEnterForeground();
   EXPECT_FALSE(is_paused());
+}
+
+TEST_F(LynxShellTest, FragmentLayerRenderAnimationEventsReachGlobalBindings) {
+  shell_->engine_actor_->ActSync([](auto& engine) {
+    auto* assembler = engine->GetTasm();
+    tasm::PageOptions options;
+    options.SetEmbeddedMode(tasm::EmbeddedMode::FRAGMENT_LAYER_RENDER);
+    assembler->SetPageOptions(options);
+    assembler->page_config_ = std::make_shared<tasm::PageConfig>();
+    auto* manager = assembler->page_proxy()->element_manager().get();
+    auto source = manager->CreateFiberElement("view");
+    auto receiver = manager->CreateFiberElement("view");
+    source->MarkAttached();
+    receiver->MarkAttached();
+
+    std::vector<std::string> delivered;
+    event::EventListener::Options global_options;
+    global_options.flags |= event::EventListener::Options::kGlobalBit;
+    for (const char* name : {"animationiteration", "transitionend"}) {
+      auto listener = [&delivered, name](lepus::Value args) {
+        delivered.emplace_back(name);
+        const auto params = args.Array()->get(1).GetProperty("params");
+        EXPECT_DOUBLE_EQ(0.5, params.GetProperty("elapsedTime").Number());
+      };
+      receiver->AddEventListener(name,
+                                 std::make_unique<event::ClosureEventListener>(
+                                     std::move(listener), global_options));
+      manager->SetGlobalBindElementId(name, tasm::kGlobalBind,
+                                      receiver->impl_id());
+    }
+
+    const auto elapsed = fml::TimeDelta::FromMilliseconds(500);
+    animation::Animation keyframe("fade");
+    keyframe.BindElement(source.get());
+    keyframe.SendIterationEvent(elapsed);
+
+    animation::Animation transition("opacity");
+    transition.BindElement(source.get());
+    transition.SetTransitionFlag();
+    transition.SendEndEvent(elapsed);
+    const std::vector<std::string> expected{"animationiteration",
+                                            "transitionend"};
+    EXPECT_EQ(delivered, expected);
+  });
 }
 
 TEST_F(LynxShellTest, ResetLoadOrderOnlyForEmbeddedMode) {
